@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Misaf\VendraPermission\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Config;
@@ -11,28 +13,20 @@ use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 use Misaf\VendraPermission\Enums\PermissionFeatureEnum;
 use Misaf\VendraSupport\Contracts\TenantResolver;
-use Misaf\VendraSupport\Support\TenantAwareness;
+use Misaf\VendraSupport\Tenancy\TenantAwareness;
 
-final class FeatureToggleCommand extends Command
-{
-    /**
-     * @var string
-     */
-    protected $signature = 'vendra-permission:feature
+#[Description('Activate or deactivate a vendra-permission feature for a tenant')]
+#[Signature('vendra-permission:feature
         {action : activate or deactivate}
         {feature : Feature case, value, short value, or all}
-        {tenant : Tenant ID or slug}';
-
-    /**
-     * @var string
-     */
-    protected $description = 'Activate or deactivate a vendra-permission feature for a tenant';
-
+        {tenant : Tenant ID or slug}')]
+final class FeatureToggleCommand extends Command
+{
     public function handle(): int
     {
         $actionInput = $this->getStringArgument('action');
 
-        if (null === $actionInput) {
+        if ($actionInput === null) {
             $this->error('Argument [action] must be a string.');
 
             return self::INVALID;
@@ -40,20 +34,20 @@ final class FeatureToggleCommand extends Command
 
         $action = Str::lower($actionInput);
 
-        if ( ! in_array($action, ['activate', 'deactivate'], true)) {
+        if (! in_array($action, ['activate', 'deactivate'], true)) {
             $this->error('Action must be one of: activate, deactivate.');
 
             return self::INVALID;
         }
 
-        if ( ! Config::boolean('vendra-permission.features.enabled', false)) {
+        if (! Config::boolean('vendra-permission.features.enabled', false)) {
             $this->error('Feature resolution is disabled via vendra-permission.features.enabled.');
             $this->info('Set VENDRA_PERMISSION_FEATURES_ENABLED=true and try again.');
 
             return self::INVALID;
         }
 
-        if ( ! TenantAwareness::enabled()) {
+        if (! TenantAwareness::enabled()) {
             $this->error('This command requires a tenant provider to be installed.');
 
             return self::INVALID;
@@ -61,7 +55,7 @@ final class FeatureToggleCommand extends Command
 
         $tenantInput = $this->getStringArgument('tenant');
 
-        if (null === $tenantInput) {
+        if ($tenantInput === null) {
             $this->error('Argument [tenant] must be a string.');
 
             return self::INVALID;
@@ -69,7 +63,7 @@ final class FeatureToggleCommand extends Command
 
         $tenant = $this->resolveTenant($tenantInput);
 
-        if ( ! $tenant instanceof Model) {
+        if (! $tenant instanceof Model) {
             $this->error("Tenant [{$tenantInput}] was not found.");
 
             return self::FAILURE;
@@ -77,7 +71,7 @@ final class FeatureToggleCommand extends Command
 
         $featureInput = $this->getStringArgument('feature');
 
-        if (null === $featureInput) {
+        if ($featureInput === null) {
             $this->error('Argument [feature] must be a string.');
 
             return self::INVALID;
@@ -85,7 +79,7 @@ final class FeatureToggleCommand extends Command
 
         $features = $this->resolveFeatures($featureInput);
 
-        if ([] === $features) {
+        if ($features === []) {
             $this->error("Feature [{$featureInput}] is invalid.");
             $this->info('Accepted values:');
 
@@ -101,7 +95,7 @@ final class FeatureToggleCommand extends Command
         $interaction = Feature::for($tenant);
 
         foreach ($features as $feature) {
-            if ('activate' === $action) {
+            if ($action === 'activate') {
                 $interaction->activate($feature->value);
             } else {
                 $interaction->deactivate($feature->value);
@@ -109,19 +103,18 @@ final class FeatureToggleCommand extends Command
         }
 
         $this->info(sprintf(
-            'Tenant [%s] (%d): %s %d feature(s).',
-            $tenant->slug,
-            $tenant->id,
-            'activate' === $action ? 'activated' : 'deactivated',
+            'Tenant [%s]: %s %d feature(s).',
+            $this->tenantLabel($tenant, $tenantInput),
+            $action === 'activate' ? 'activated' : 'deactivated',
             count($features),
         ));
 
         $this->table(
             ['Feature', 'Status'],
             array_map(
-                static fn(PermissionFeatureEnum $feature): array => [
+                static fn (PermissionFeatureEnum $feature): array => [
                     $feature->value,
-                    'activate' === $action ? 'active' : 'inactive',
+                    $action === 'activate' ? 'active' : 'inactive',
                 ],
                 $features,
             ),
@@ -132,7 +125,19 @@ final class FeatureToggleCommand extends Command
 
     private function resolveTenant(string $tenantInput): ?Model
     {
-        return app(TenantResolver::class)->findByKeyOrSlug($tenantInput);
+        return resolve(TenantResolver::class)->findByKeyOrSlug($tenantInput);
+    }
+
+    private function tenantLabel(Model $tenant, string $tenantInput): string
+    {
+        $slug = $tenant->getAttribute('slug');
+        $key = $tenant->getKey();
+
+        return sprintf(
+            '%s (%s)',
+            is_string($slug) ? $slug : $tenantInput,
+            is_int($key) || is_string($key) ? $key : '?',
+        );
     }
 
     /**
@@ -142,7 +147,7 @@ final class FeatureToggleCommand extends Command
     {
         $normalizedInput = Str::of($featureInput)->trim()->lower()->value();
 
-        if ('all' === $normalizedInput) {
+        if ($normalizedInput === 'all') {
             return PermissionFeatureEnum::cases();
         }
 

@@ -9,9 +9,9 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Misaf\VendraPermission\Models\Permission;
 use Misaf\VendraPermission\Models\Role;
 
-final class DetachAction extends Action
+final class DetachTableAction extends Action
 {
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'detach';
     }
@@ -25,7 +25,7 @@ final class DetachAction extends Action
         $this->action(function (Permission $record): void {
             $livewire = $this->getLivewire();
 
-            if ( ! $livewire instanceof RelationManager) {
+            if (! $livewire instanceof RelationManager) {
                 return;
             }
 

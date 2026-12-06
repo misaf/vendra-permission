@@ -12,7 +12,7 @@ use Misaf\VendraPermission\Models\Permission;
 
 final class DeleteBulkAction extends FilamentDeleteBulkAction
 {
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'delete';
     }
@@ -23,7 +23,7 @@ final class DeleteBulkAction extends FilamentDeleteBulkAction
 
         $this->before(function (EloquentCollection|Collection|LazyCollection $records): void {
             foreach ($records as $record) {
-                if ( ! $record instanceof Permission) {
+                if (! $record instanceof Permission) {
                     continue;
                 }
 

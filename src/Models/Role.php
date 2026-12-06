@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Misaf\VendraPermission\Database\Factories\RoleFactory;
 use Misaf\VendraSupport\Contracts\ShouldLogActivity;
-use Misaf\VendraSupport\Traits\BelongsToTenant;
+use Misaf\VendraSupport\Tenancy\BelongsToTenant;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
@@ -30,18 +30,17 @@ final class Role extends SpatieRole implements ShouldLogActivity
     /** @use HasFactory<RoleFactory> */
     use HasFactory;
 
-
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
-            'id'          => 'integer',
-            'tenant_id'   => 'integer',
-            'name'        => 'string',
+            'id' => 'integer',
+            'tenant_id' => 'integer',
+            'name' => 'string',
             'description' => 'string',
-            'guard_name'  => 'string',
+            'guard_name' => 'string',
         ];
     }
 }

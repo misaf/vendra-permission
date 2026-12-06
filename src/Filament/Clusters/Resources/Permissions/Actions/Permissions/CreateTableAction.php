@@ -9,9 +9,9 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Misaf\VendraPermission\Models\Permission;
 use Misaf\VendraPermission\Models\Role;
 
-final class CreateAction extends FilamentCreateAction
+final class CreateTableAction extends FilamentCreateAction
 {
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'create';
     }
@@ -23,7 +23,7 @@ final class CreateAction extends FilamentCreateAction
         $this->mutateDataUsing(function (array $data): array {
             $livewire = $this->getLivewire();
 
-            if ( ! $livewire instanceof RelationManager) {
+            if (! $livewire instanceof RelationManager) {
                 return $data;
             }
 
@@ -38,7 +38,7 @@ final class CreateAction extends FilamentCreateAction
         $this->after(function (Permission $record): void {
             $livewire = $this->getLivewire();
 
-            if ( ! $livewire instanceof RelationManager) {
+            if (! $livewire instanceof RelationManager) {
                 return;
             }
 

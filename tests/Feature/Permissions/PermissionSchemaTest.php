@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Misaf\VendraPermission\Filament\Clusters\Resources\Permissions\Pages\CreatePermission;
 use Misaf\VendraPermission\Models\Permission;
 use Misaf\VendraPermission\Tests\Support\PermissionModuleTestContext;
-use Misaf\VendraTenant\Models\Tenant;
 
 use function Pest\Livewire\livewire;
 
@@ -17,7 +17,7 @@ beforeEach(function () use (&$tenant): void {
 
 describe('Filling a form in a test', function () use (&$tenant): void {
     it('#1', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -26,8 +26,8 @@ describe('Filling a form in a test', function () use (&$tenant): void {
 
         livewire(CreatePermission::class)
             ->fillForm([
-                'name'        => $permission->name,
-                'guard_name'  => $permission->guard_name,
+                'name' => $permission->name,
+                'guard_name' => $permission->guard_name,
                 'description' => $permission->description,
             ])
             ->call('create');
@@ -35,8 +35,8 @@ describe('Filling a form in a test', function () use (&$tenant): void {
         expect(
             Permission::query()
                 ->where([
-                    'name'        => $permission->name,
-                    'guard_name'  => $permission->guard_name,
+                    'name' => $permission->name,
+                    'guard_name' => $permission->guard_name,
                     'description' => $permission->description,
                 ])
                 ->exists()
@@ -46,7 +46,7 @@ describe('Filling a form in a test', function () use (&$tenant): void {
 
 describe('Testing form validation', function () use (&$tenant): void {
     it('#2', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -55,20 +55,20 @@ describe('Testing form validation', function () use (&$tenant): void {
 
         livewire(CreatePermission::class)
             ->fillForm([
-                'name'        => $permission->name,
-                'guard_name'  => $permission->guard_name,
+                'name' => $permission->name,
+                'guard_name' => $permission->guard_name,
                 'description' => $permission->description,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
     })->with([
-        'name column'        => 'name',
-        'guard_name column'  => 'guard_name',
+        'name column' => 'name',
+        'guard_name column' => 'guard_name',
         'description column' => 'description',
     ]);
 
     it('#3', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -77,14 +77,14 @@ describe('Testing form validation', function () use (&$tenant): void {
 
         livewire(CreatePermission::class)
             ->fillForm([
-                'name'        => null,
-                'guard_name'  => $permission->guard_name,
+                'name' => null,
+                'guard_name' => $permission->guard_name,
                 'description' => $permission->description,
             ])
             ->call('create')
             ->assertHasFormErrors([$column => 'required']);
     })->with([
-        'name column'       => 'name',
+        'name column' => 'name',
         'guard_name column' => 'guard_name',
     ]);
 });

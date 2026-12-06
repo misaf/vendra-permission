@@ -9,9 +9,9 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Illuminate\Database\Eloquent\Builder;
 use Misaf\VendraPermission\Models\Role;
 
-final class AttachAction extends FilamentAttachAction
+final class AttachTableAction extends FilamentAttachAction
 {
-    public static function getDefaultName(): ?string
+    public static function getDefaultName(): string
     {
         return 'attach';
     }
@@ -27,7 +27,7 @@ final class AttachAction extends FilamentAttachAction
         $this->recordSelectOptionsQuery(function (Builder $query): Builder {
             $livewire = $this->getLivewire();
 
-            if ( ! $livewire instanceof RelationManager) {
+            if (! $livewire instanceof RelationManager) {
                 return $query;
             }
 

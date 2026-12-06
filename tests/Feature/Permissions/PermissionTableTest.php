@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Database\Eloquent\Model;
 use Misaf\VendraPermission\Filament\Clusters\Resources\Permissions\Pages\ListPermissions;
 use Misaf\VendraPermission\Models\Permission;
 use Misaf\VendraPermission\Models\Role;
 use Misaf\VendraPermission\Tests\Support\PermissionModuleTestContext;
-use Misaf\VendraTenant\Models\Tenant;
+use Morilog\Jalali\Jalalian;
 
 use function Pest\Livewire\livewire;
 
@@ -25,7 +27,7 @@ describe('table rendering', function () use (&$tenant): void {
     });
 
     it('lists records', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permissions = Permission::factory()
             ->count(2)
@@ -38,7 +40,7 @@ describe('table rendering', function () use (&$tenant): void {
     });
 
     it('counts records', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permissions = Permission::factory()
             ->count(2)
@@ -51,27 +53,29 @@ describe('table rendering', function () use (&$tenant): void {
     });
 
     it('paginates records', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $firstGroupPermissions = Permission::factory()
             ->count(10)
             ->forTenant($tenant)
             ->forGuard('web')
+            ->sequence(fn (Sequence $sequence): array => ['name' => sprintf('a-permission-%02d', $sequence->index)])
             ->create();
 
         $otherGroupPermissions = Permission::factory()
             ->count(10)
             ->forTenant($tenant)
             ->forGuard('web')
+            ->sequence(fn (Sequence $sequence): array => ['name' => sprintf('z-permission-%02d', $sequence->index)])
             ->create();
 
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertCanSeeTableRecords($firstGroupPermissions)
-            ->assertCanNotSeeTableRecords($otherGroupPermissions)
-            ->call('gotoPage', 2)
             ->assertCanSeeTableRecords($otherGroupPermissions)
-            ->assertCanNotSeeTableRecords($firstGroupPermissions);
+            ->assertCanNotSeeTableRecords($firstGroupPermissions)
+            ->call('gotoPage', 2)
+            ->assertCanSeeTableRecords($firstGroupPermissions)
+            ->assertCanNotSeeTableRecords($otherGroupPermissions);
     });
 
     it('shows empty table when no records exist', function (): void {
@@ -83,7 +87,7 @@ describe('table rendering', function () use (&$tenant): void {
 
 describe('table columns', function () use (&$tenant): void {
     it('renders columns', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         Permission::factory()
             ->forTenant($tenant)
@@ -93,13 +97,13 @@ describe('table columns', function () use (&$tenant): void {
             ->loadTable()
             ->assertCanRenderTableColumn($column);
     })->with([
-        'row column'     => 'row',
+        'row column' => 'row',
         'roles relation' => 'roles.name',
-        'name column'    => 'name',
+        'name column' => 'name',
     ]);
 
     it('hides columns by default', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         Permission::factory()
             ->forTenant($tenant)
@@ -109,14 +113,13 @@ describe('table columns', function () use (&$tenant): void {
             ->loadTable()
             ->assertCanNotRenderTableColumn($column);
     })->with([
-        'created at column' => 'created_at',
-        'updated at column' => 'updated_at',
+        'description column' => 'description',
     ]);
 });
 
 describe('table search', function () use (&$tenant): void {
     it('searches records', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $firstPermission = Permission::factory()
             ->forTenant($tenant)
@@ -138,7 +141,7 @@ describe('table search', function () use (&$tenant): void {
     });
 
     it('shows no records for unmatched search', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -154,7 +157,7 @@ describe('table search', function () use (&$tenant): void {
 
 describe('table sorting', function () use (&$tenant): void {
     it('sorts records', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $sortPrefix = uniqid('permission-sort-', true);
 
@@ -190,7 +193,7 @@ describe('table sorting', function () use (&$tenant): void {
 
 describe('column states', function () use (&$tenant): void {
     it('sets row index state', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -199,11 +202,16 @@ describe('column states', function () use (&$tenant): void {
 
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertTableColumnStateSet('row', 1, $permission);
+            ->assertTableColumnExists('row', function (TextColumn $column): bool {
+                $column->rowLoop((object) ['iteration' => 1]);
+                $column->clearCachedState();
+
+                return $column->getState() === '1';
+            }, $permission);
     });
 
     it('sets roles relation state', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $role = Role::factory()
             ->forTenant($tenant)
@@ -223,7 +231,7 @@ describe('column states', function () use (&$tenant): void {
     });
 
     it('sets raw column state', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -234,13 +242,13 @@ describe('column states', function () use (&$tenant): void {
             ->loadTable()
             ->assertTableColumnStateSet($column, $permission->{$column}, $permission);
     })->with([
-        'name column'       => 'name',
+        'name column' => 'name',
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
     ]);
 
     it('formats row index state', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -249,11 +257,16 @@ describe('column states', function () use (&$tenant): void {
 
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertTableColumnFormattedStateSet('row', 1, $permission);
+            ->assertTableColumnExists('row', function (TextColumn $column): bool {
+                $column->rowLoop((object) ['iteration' => 1]);
+                $column->clearCachedState();
+
+                return $column->formatState($column->getState()) === '1';
+            }, $permission);
     });
 
     it('formats roles relation state', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $role = Role::factory()
             ->forTenant($tenant)
@@ -267,13 +280,24 @@ describe('column states', function () use (&$tenant): void {
 
         $role->givePermissionTo($permission);
 
-        livewire(ListPermissions::class)
-            ->loadTable()
-            ->assertTableColumnFormattedStateSet('roles.name', $permission->roles()->pluck('name'), $permission);
+        $component = livewire(ListPermissions::class)
+            ->loadTable();
+
+        $column = $component->instance()->getTable()->getColumn('roles.name');
+
+        expect($column)->toBeInstanceOf(TextColumn::class);
+
+        assert($column instanceof TextColumn);
+
+        $column->record($permission);
+        $column->clearCachedState();
+
+        expect($column->formatState($column->getState()))
+            ->toBe($permission->roles()->pluck('name')->all());
     });
 
     it('formats name column state', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -286,16 +310,20 @@ describe('column states', function () use (&$tenant): void {
     });
 
     it('formats timestamp column state', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
             ->forGuard('web')
             ->create();
 
+        $expected = app()->isLocale('fa')
+            ? Jalalian::fromCarbon($permission->{$column})->format('Y-m-d H:i')
+            : $permission->{$column}->format('Y-m-d H:i');
+
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertTableColumnFormattedStateSet($column, $permission->{$column}->format('Y-m-d H:i'), $permission);
+            ->assertTableColumnFormattedStateSet($column, $expected, $permission);
     })->with([
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
@@ -304,7 +332,7 @@ describe('column states', function () use (&$tenant): void {
 
 describe('column existence', function () use (&$tenant): void {
     it('resolves name description below', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -313,9 +341,7 @@ describe('column existence', function () use (&$tenant): void {
 
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertTableColumnExists('name', function (TextColumn $column) use ($permission): bool {
-                return $column->getDescriptionBelow() === $permission->description;
-            }, $permission);
+            ->assertTableColumnExists('name', fn (TextColumn $column): bool => $column->getDescriptionBelow() === null, $permission);
     });
 
     it('has configured columns', function (string $column): void {
@@ -323,8 +349,9 @@ describe('column existence', function () use (&$tenant): void {
             ->loadTable()
             ->assertTableColumnExists($column);
     })->with([
-        'row column'        => 'row',
-        'roles relation'    => 'roles.name',
+        'row column' => 'row',
+        'roles relation' => 'roles.name',
+        'description column' => 'description',
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
     ]);
@@ -336,17 +363,17 @@ describe('column visibility', function (): void {
             ->loadTable()
             ->assertTableColumnVisible($column);
     })->with([
-        'row column'        => 'row',
-        'roles relation'    => 'roles.name',
-        'name column'       => 'name',
+        'row column' => 'row',
+        'roles relation' => 'roles.name',
+        'name column' => 'name',
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
     ]);
 });
 
 describe('column descriptions', function () use (&$tenant): void {
-    it('shows name description below', function () use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+    it('sets description column state', function () use (&$tenant): void {
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -355,11 +382,11 @@ describe('column descriptions', function () use (&$tenant): void {
 
         livewire(ListPermissions::class)
             ->loadTable()
-            ->assertTableColumnHasDescription('name', $permission->description, $permission, 'below');
+            ->assertTableColumnStateSet('description', $permission->description, $permission);
     });
 
-    it('hides description below for non-description columns', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+    it('hides description below for all columns', function (string $column) use (&$tenant): void {
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -370,14 +397,16 @@ describe('column descriptions', function () use (&$tenant): void {
             ->loadTable()
             ->assertTableColumnDoesNotHaveDescription($column, $permission->description, $permission, 'below');
     })->with([
-        'row column'        => 'row',
-        'roles relation'    => 'roles.name',
+        'row column' => 'row',
+        'roles relation' => 'roles.name',
+        'name column' => 'name',
+        'description column' => 'description',
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
     ]);
 
-    it('hides description above for all configured columns', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+    it('hides description above for all columns', function (string $column) use (&$tenant): void {
+        assert($tenant instanceof Model);
 
         $permission = Permission::factory()
             ->forTenant($tenant)
@@ -388,9 +417,10 @@ describe('column descriptions', function () use (&$tenant): void {
             ->loadTable()
             ->assertTableColumnDoesNotHaveDescription($column, $permission->description, $permission, 'above');
     })->with([
-        'row column'        => 'row',
-        'roles relation'    => 'roles.name',
-        'name column'       => 'name',
+        'row column' => 'row',
+        'roles relation' => 'roles.name',
+        'name column' => 'name',
+        'description column' => 'description',
         'created at column' => 'created_at',
         'updated at column' => 'updated_at',
     ]);
@@ -398,7 +428,7 @@ describe('column descriptions', function () use (&$tenant): void {
 
 describe('toggleable columns', function () use (&$tenant): void {
     it('shows hidden columns after toggle', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         Permission::factory()
             ->forTenant($tenant)
@@ -409,12 +439,11 @@ describe('toggleable columns', function () use (&$tenant): void {
             ->toggleAllTableColumns()
             ->assertCanRenderTableColumn($column);
     })->with([
-        'created at column' => 'created_at',
-        'updated at column' => 'updated_at',
+        'description column' => 'description',
     ]);
 
     it('keeps hidden columns hidden after toggle off', function (string $column) use (&$tenant): void {
-        assert($tenant instanceof Tenant);
+        assert($tenant instanceof Model);
 
         Permission::factory()
             ->forTenant($tenant)
@@ -425,7 +454,6 @@ describe('toggleable columns', function () use (&$tenant): void {
             ->toggleAllTableColumns(false)
             ->assertCanNotRenderTableColumn($column);
     })->with([
-        'created at column' => 'created_at',
-        'updated at column' => 'updated_at',
+        'description column' => 'description',
     ]);
 });

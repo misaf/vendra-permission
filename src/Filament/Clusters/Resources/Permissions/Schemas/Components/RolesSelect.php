@@ -7,16 +7,17 @@ namespace Misaf\VendraPermission\Filament\Clusters\Resources\Permissions\Schemas
 use Filament\Forms\Components\Select;
 use Illuminate\Validation\Rule;
 use Misaf\VendraPermission\Models\Role;
-use Misaf\VendraSupport\Support\TenantAwareness;
+use Misaf\VendraSupport\Tenancy\TenantAwareness;
+use Misaf\VendraSupport\Tenancy\TenantSchema;
 
 final class RolesSelect
 {
     public static function make(string $name = 'roles'): Select
     {
-        $existsRule = Rule::exists((new Role())->getTable(), 'id');
+        $existsRule = Rule::exists((new Role)->getTable(), 'id');
 
         if (TenantAwareness::enabled()) {
-            $existsRule->where('tenant_id', TenantAwareness::currentId());
+            $existsRule->where(TenantSchema::column(), TenantAwareness::currentId());
         }
 
         return Select::make($name)

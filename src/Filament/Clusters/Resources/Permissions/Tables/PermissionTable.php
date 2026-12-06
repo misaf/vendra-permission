@@ -17,16 +17,19 @@ use Filament\Tables\Columns\Layout\Component as LayoutComponent;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\QueryBuilder;
-use Filament\Tables\Filters\QueryBuilder\Constraints\TextConstraint;
-use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Config;
 use Laravel\Pennant\Feature;
 use Misaf\VendraPermission\Enums\PermissionFeatureEnum;
 use Misaf\VendraPermission\Filament\Clusters\Resources\Permissions\Actions\Permissions\DeleteBulkAction;
 use Misaf\VendraPermission\Filament\Clusters\Resources\Permissions\Actions\Roles\SyncBulkAction;
-use Misaf\VendraPermission\Models\Permission;
 use Misaf\VendraSupport\Contracts\TenantResolver;
+use Misaf\VendraSupport\Filament\Tables\Columns\CreatedAtColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\DescriptionColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\NameColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\RowIndexColumn;
+use Misaf\VendraSupport\Filament\Tables\Columns\UpdatedAtColumn;
+use Misaf\VendraSupport\Filament\Tables\Filters\QueryBuilder\Constraints\NameConstraint;
 
 final class PermissionTable
 {
@@ -36,9 +39,7 @@ final class PermissionTable
          * @var array<int, Column|ColumnGroup|LayoutComponent> $columns
          */
         $columns = [
-            TextColumn::make('row')
-                ->label('#')
-                ->rowIndex(),
+            RowIndexColumn::make(),
 
             TextColumn::make('roles.name')
                 ->alignStart()
@@ -49,38 +50,15 @@ final class PermissionTable
                 ->limitList(2)
                 ->listWithLineBreaks(),
 
-            TextColumn::make('name')
-                ->alignStart()
-                ->description(fn(Permission $record): ?string => $record->description)
-                ->label(__('vendra-permission::table.columns.name'))
+            NameColumn::make()
                 ->searchable()
                 ->sortable(),
 
-            TextColumn::make('created_at')
-                ->alignCenter()
-                ->badge()
-                ->extraCellAttributes(['dir' => 'ltr'])
-                ->label(__('vendra-permission::table.columns.created_at'))
-                ->sinceTooltip()
-                ->toggleable(isToggledHiddenByDefault: true)
-                ->unless(
-                    app()->isLocale('fa'),
-                    fn(TextColumn $column) => $column->jalaliDateTime('Y-m-d H:i', latinNumbers: true),
-                    fn(TextColumn $column) => $column->dateTime('Y-m-d H:i')
-                ),
+            DescriptionColumn::make(),
 
-            TextColumn::make('updated_at')
-                ->alignCenter()
-                ->badge()
-                ->extraCellAttributes(['dir' => 'ltr'])
-                ->label(__('vendra-permission::table.columns.updated_at'))
-                ->sinceTooltip()
-                ->toggleable(isToggledHiddenByDefault: true)
-                ->unless(
-                    app()->isLocale('fa'),
-                    fn(TextColumn $column) => $column->jalaliDateTime('Y-m-d H:i', latinNumbers: true),
-                    fn(TextColumn $column) => $column->dateTime('Y-m-d H:i')
-                ),
+            CreatedAtColumn::make(),
+
+            UpdatedAtColumn::make(),
         ];
 
         return $table
@@ -89,19 +67,22 @@ final class PermissionTable
                 [
                     QueryBuilder::make()
                         ->constraints([
-                            TextConstraint::make('name')
-                                ->label(__('vendra-permission::table.columns.name')),
+                            NameConstraint::make(),
 
                             SelectConstraint::make('guard_name')
                                 ->label(__('vendra-permission::table.columns.guard_name'))
                                 ->options(
-                                    collect(Config::array('auth.guards'))->keys()->mapWithKeys(fn($value): array => [$value => $value])->all()
+                                    collect(Config::array('auth.guards'))->keys()->mapWithKeys(fn ($value): array => [$value => $value])->all()
                                 )
                                 ->multiple(),
                         ]),
                 ],
                 layout: FiltersLayout::AboveContentCollapsible,
             )
+            ->description(__('vendra-permission::tables.description.permissions'))
+            ->emptyStateHeading(__('vendra-permission::tables.empty_state.heading.permissions'))
+            ->emptyStateDescription(__('vendra-permission::tables.empty_state.description.permissions'))
+            ->emptyStateIcon(Heroicon::OutlinedKey)
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),
@@ -114,22 +95,19 @@ final class PermissionTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     SyncBulkAction::make()
-                        ->visible(fn(): bool => self::canUseBulkRoleAssignment()),
+                        ->visible(fn (): bool => self::canUseBulkRoleAssignment()),
 
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultGroup(
-                Group::make('guard_name')
-                    ->label(__('vendra-permission::table.groups.guard'))
-            );
+            ->defaultSort(column: 'id', direction: 'desc');
     }
 
     private static function canUseBulkRoleAssignment(): bool
     {
-        $tenant = app(TenantResolver::class)->current();
+        $tenant = resolve(TenantResolver::class)->current();
 
-        return Feature::for($tenant)->active(PermissionFeatureEnum::MODULE_ENABLED->value)
-            && Feature::for($tenant)->active(PermissionFeatureEnum::BULK_ROLE_ASSIGNMENT->value);
+        return Feature::for($tenant)->active(PermissionFeatureEnum::ModuleEnabled->value)
+            && Feature::for($tenant)->active(PermissionFeatureEnum::BulkRoleAssignment->value);
     }
 }

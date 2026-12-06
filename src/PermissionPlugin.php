@@ -6,9 +6,12 @@ namespace Misaf\VendraPermission;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Misaf\VendraSupport\Filament\Concerns\ResolvesPluginInstances;
 
 final class PermissionPlugin implements Plugin
 {
+    use ResolvesPluginInstances;
+
     public const string ID = 'vendra-permission';
 
     public function getId(): string
@@ -16,19 +19,11 @@ final class PermissionPlugin implements Plugin
         return self::ID;
     }
 
-    public static function make(): static
-    {
-        /** @var static $plugin */
-        $plugin = app(self::class);
-
-        return $plugin;
-    }
-
     public function register(Panel $panel): void
     {
-        $panel->discoverClusters(
-            in: __DIR__ . '/Filament/Clusters',
-            for: 'Misaf\\VendraPermission\\Filament\\Clusters',
+        $panel->discoverResources(
+            in: __DIR__.'/Filament/Clusters/Resources',
+            for: 'Misaf\\VendraPermission\\Filament\\Clusters\\Resources',
         );
     }
 
